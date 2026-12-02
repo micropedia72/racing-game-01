@@ -52,12 +52,26 @@ export const CAR = {
   drag: 0.35,
 };
 
-/** The four drivers: the player plus three rivals, each with a colour, a number and a skill. */
+/** The four drivers: the player plus three rivals. Each one is a different machine, not
+ * just a different colour: top speed, launch, grip and drift behaviour all differ, so the
+ * field drives differently and the race is decided in different places for each car.
+ *  - YOU: balanced — quick everywhere.
+ *  - MIRA: grips the corners — fastest through bends, slowest on the straight.
+ *  - DANTE: fastest on the straights — but slides wide, so he brakes earliest.
+ *  - LUNA: launches hardest off the line — quick out of slow corners. */
 export const DRIVERS = [
-  { name: 'YOU', number: 7, color: '#ff7a1a', dark: '#c85a08', skill: 1.0, isPlayer: true },
-  { name: 'MIRA', number: 12, color: '#19c2b8', dark: '#0e8a83', skill: 0.97, isPlayer: false },
-  { name: 'DANTE', number: 23, color: '#8b5cf6', dark: '#6a3fd4', skill: 0.99, isPlayer: false },
-  { name: 'LUNA', number: 41, color: '#a3e635', dark: '#7cb518', skill: 0.95, isPlayer: false },
+  { name: 'YOU', number: 7, color: '#ff7a1a', dark: '#c85a08', skill: 1.0, isPlayer: true,
+    topSpeed: 430, accel: 580, grip: 7.4, driftGrip: 2.2, steerRate: 2.9, style: 'stripe',
+    trait: 'Balanced — quick everywhere' },
+  { name: 'MIRA', number: 12, color: '#19c2b8', dark: '#0e8a83', skill: 0.90, isPlayer: false,
+    topSpeed: 405, accel: 575, grip: 7.6, driftGrip: 2.6, steerRate: 3.1, style: 'round',
+    trait: 'Grips the corners — fastest through bends' },
+  { name: 'DANTE', number: 23, color: '#8b5cf6', dark: '#6a3fd4', skill: 0.94, isPlayer: false,
+    topSpeed: 458, accel: 520, grip: 6.2, driftGrip: 1.6, steerRate: 2.7, style: 'wing',
+    trait: 'Fastest on the straights — slides wide' },
+  { name: 'LUNA', number: 41, color: '#a3e635', dark: '#7cb518', skill: 1.0, isPlayer: false,
+    topSpeed: 420, accel: 615, grip: 7.0, driftGrip: 2.0, steerRate: 3.0, style: 'twin',
+    trait: 'Launches hardest off the line' },
 ];
 
 export const PALETTE = {
@@ -83,6 +97,15 @@ export const PALETTE = {
   lightRed: '#e5322a',
   lightOff: '#4a1512',
   lightGreen: '#2fd94a',
+  brakeLight: '#ff2d20',
+  brakeZone: '#ff5a3c',
+  tyre: '#151515',
+  tyreRing: '#e8e8e8',
+  tree: '#2c6b2a',
+  treeLight: '#3f8f3a',
+  trunk: '#6b4a2a',
+  standRoof: '#d43d2a',
+  standBase: '#5a4632',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

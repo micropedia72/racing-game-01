@@ -20,9 +20,12 @@ function clamp(value, min, max) {
 
 /**
  * Advance one car one step. `drive` is { throttle: 0..1, brake: 0..1, steer: -1..1 }.
- * Returns { drifting, offTrack, speed } for the effects (skid marks, smoke, sound) to read.
+ * The car's handling comes from its driver (top speed, launch, grip, drift), so the four
+ * cars genuinely drive differently. Returns { drifting, offTrack, speed, braking } for
+ * the effects (skid marks, smoke, sound, brake lights) to read.
  */
 export function stepCar(car, drive, dt, track, offTrack) {
+  const H = car.driver;
   const forwardX = Math.cos(car.angle);
   const forwardY = Math.sin(car.angle);
   const forwardSpeed = car.vx * forwardX + car.vy * forwardY;
@@ -31,15 +34,15 @@ export function stepCar(car, drive, dt, track, offTrack) {
   // Steering: full lock only at low speed, easing off as the car goes faster; no steering
   // while (nearly) stopped, and a little reverse steering when rolling backwards.
   const speedFactor = clamp(Math.abs(forwardSpeed) / 130, 0, 1) * (forwardSpeed < 0 ? -1 : 1);
-  const speedFalloff = 1 - Math.min(Math.abs(forwardSpeed) / CAR.maxSpeed, 1) * 0.45;
-  car.angle += drive.steer * CAR.steerRate * speedFactor * speedFalloff * dt;
+  const speedFalloff = 1 - Math.min(Math.abs(forwardSpeed) / H.topSpeed, 1) * 0.45;
+  car.angle += drive.steer * H.steerRate * speedFactor * speedFalloff * dt;
 
   // Throttle and brake along the (new) nose.
   const newForwardX = Math.cos(car.angle);
   const newForwardY = Math.sin(car.angle);
-  const topSpeed = offTrack ? CAR.maxSpeed * 0.45 : CAR.maxSpeed;
+  const topSpeed = offTrack ? H.topSpeed * 0.45 : H.topSpeed;
   if (drive.throttle > 0) {
-    const pull = CAR.accel * drive.throttle * dt;
+    const pull = H.accel * drive.throttle * dt;
     const along = car.vx * newForwardX + car.vy * newForwardY;
     if (along < topSpeed) {
       car.vx += newForwardX * pull;
@@ -64,9 +67,10 @@ export function stepCar(car, drive, dt, track, offTrack) {
   car.vy *= drag;
 
   // Grip: pull the sideways slide back toward the nose. Hard steering at speed breaks the
-  // grip, so the car slides — that is the drift, and it is what leaves skid marks.
+  // grip, so the car slides — that is the drift, and it is what leaves skid marks. Each
+  // driver holds the road differently: high grip keeps the tail planted, low grip steps out.
   const hardSteer = Math.abs(drive.steer) > 0.65 && Math.abs(forwardSpeed) > 150;
-  const grip = hardSteer ? CAR.driftGrip : CAR.grip;
+  const grip = hardSteer ? H.driftGrip : H.grip;
   const keep = Math.exp(-grip * dt);
   const fwdX = Math.cos(car.angle);
   const fwdY = Math.sin(car.angle);
@@ -81,7 +85,7 @@ export function stepCar(car, drive, dt, track, offTrack) {
 
   const speed = Math.hypot(car.vx, car.vy);
   const drifting = hardSteer && Math.abs(newLat) > 40 && speed > 150;
-  return { drifting, offTrack, speed };
+  return { drifting, offTrack, speed, braking: drive.brake > 0 };
 }
 
 /** Rear-wheel world positions, where skid marks and smoke come from. */

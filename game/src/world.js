@@ -63,6 +63,24 @@ export function createWorld(random) {
       shade: random() < 0.5 ? 'dark' : 'light',
     });
   }
+  // Trackside dressing, all clear of the asphalt: trees, tyre stacks outside the corners
+  // and a grandstand along the start straight, so the circuit reads as a place, not a
+  // line on a lawn. Positions are seeded, so every run draws the same circuit.
+  state.trees = [];
+  for (let i = 0; i < 60 && state.trees.length < 24; i += 1) {
+    const x = 80 + random() * (WORLD.width - 160);
+    const y = 80 + random() * (WORLD.height - 160);
+    if (x > 1750 && x < 2310 && y > 1400 && y < 1490) continue; // grandstand
+    if (nearestSample(track, x, y, 0).distance < track.halfWidth + 100) continue;
+    state.trees.push({ x, y, r: 26 + random() * 22 });
+  }
+  state.tyreStacks = [];
+  for (const [x, y] of [[300, 780], [2450, 500], [2100, 1300], [700, 1500]]) {
+    if (nearestSample(track, x, y, 0).distance > track.halfWidth + 50) {
+      state.tyreStacks.push({ x, y });
+    }
+  }
+  state.grandstand = { x: 1750, y: 1400, w: 560, h: 90 };
   for (const car of state.cars) {
     if (!car.driver.isPlayer) seedRival(car, random);
   }
@@ -151,11 +169,16 @@ function recordLapCrossing(state, car, crossed) {
 function buildResults(state) {
   const ranked = rankCars(state.cars);
   const player = state.player;
-  const standings = ranked.map((car) => ({
+  const standings = ranked.map((car, index) => ({
     name: car.driver.name,
     number: car.driver.number,
     color: car.driver.color,
-    time: car.finished ? formatTime(car.finishTime) : `+${((ranked[0].progress - car.progress) / 300).toFixed(1)}s`,
+    time: car.finished ? formatTime(car.finishTime) : `+${((ranked[0].progress - car.progress) / 300).toFixed(2)}s`,
+    // Gap to the winner in seconds (null for the winner): a photo finish shows as a
+    // tiny gap, never as two identical totals.
+    gap: car.finished && index > 0 && ranked[0].finished
+      ? car.finishTime - ranked[0].finishTime
+      : null,
   }));
   state.results = {
     position: positionOf(player, state.cars),
@@ -199,6 +222,7 @@ export function stepWorld(state, drive, audio, dt = STEP) {
     else if (car.finished) input = { throttle: 0.35, brake: 0, steer: driveAI(car, state.track, car.progress, playerProgress).steer };
     else input = driveAI(car, state.track, car.progress, playerProgress);
     const result = stepCar(car, input, dt, state.track, offTrack);
+    car.braking = result.braking;
     const crossed = updateCarProgress(car, state.track, near.index);
     recordLapCrossing(state, car, crossed);
     if (!car.finished && hasFinished(car)) {

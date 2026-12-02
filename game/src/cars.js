@@ -34,6 +34,7 @@ export function createCar(driver, gridSlot, track) {
     lineOffset: 0,
     wobble: 0,
     lastSkid: null,
+    braking: false,
   };
 }
 

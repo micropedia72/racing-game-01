@@ -37,14 +37,18 @@ export function stageShot(name, state) {
   startCountdown(state);
   if (name !== 'play' && name !== 'end') {
     // The start: lights out, GO, and the field launching off the line — a wide camera so
-    // the whole circuit, the grid and the chequered line are in the one frame.
+    // the whole circuit, the grid and the chequered line are in the one frame, close
+    // enough that the four cars read as cars, not dots.
+    state.zoomBoost = 1;
     simulate(state, 0.75 * 3 + START_RACE_SECONDS);
-    state.cameraOverride = { x: 1340, y: 710, scale: 0.44 };
+    state.cameraOverride = { x: 1340, y: 710, scale: 0.5 };
     return { screen: PHASE_RACING, best: 0 };
   }
   if (name === 'play') {
     // Mid-race: run to the hairpin, throw the car sideways through it on full lock so the
     // skid marks and smoke are in the frame, then let the autopilot gather it up again.
+    // The camera zooms in for this shot so the cars — and the drift — fill the frame.
+    state.zoomBoost = 1.3;
     const track = state.track;
     let hairpin = 0;
     let worstBend = 0;
@@ -86,6 +90,7 @@ export function stageShot(name, state) {
     return { screen: PHASE_RACING, best: 0 };
   }
   // The end: the whole race, autopilot against the rivals, to the results panel.
+  state.zoomBoost = 1;
   simulate(state, END_LIMIT_SECONDS);
   return { screen: state.phase === PHASE_FINISHED ? PHASE_FINISHED : PHASE_RACING, best: 0 };
 }

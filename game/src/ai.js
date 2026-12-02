@@ -3,8 +3,7 @@
 // keeps the field close — a rival far ahead eases off, one far behind pushes a touch harder —
 // so the race stays a race for all three laps instead of spreading out.
 
-import { CAR } from './config.js';
-import { pointAtDistance, sharpestBendAhead } from './track.js';
+import { brakeZoneAt, pointAtDistance, sharpestBendAhead } from './track.js';
 import { angleDifference } from './physics.js';
 
 function clamp(value, min, max) {
@@ -27,13 +26,24 @@ export function driveAI(car, track, progressDistance, playerProgress, random, ho
   const wantedAngle = Math.atan2(aimY - car.y, aimX - car.x);
   const steer = clamp(angleDifference(car.angle, wantedAngle) * (hot ? 4.5 : 2.4), -1, 1);
 
-  // The bend ahead decides the speed: a hairpin wants an early lift, a sweeper wants full gas.
-  // Corner speeds stay high enough that the rivals slide a little and the laps stay quick.
+  // The bend ahead decides the speed — and each driver reads it differently. High grip
+  // carries more speed through a bend; low grip must brake earlier and harder. A hairpin
+  // spotted far ahead means lifting early: the braking zone is where the race is won, and
+  // braking late runs the car wide off the asphalt. The grip spread is deliberately
+  // compressed (a few px/s, not tens): the cars must feel different without the field
+  // spreading out — the race stays close for all three laps.
+  const H = car.driver;
+  const gripFactor = 0.85 + 0.15 * (H.grip / 7);
   const bend = sharpestBendAhead(track, target.index, 260);
-  let targetSpeed = CAR.maxSpeed * car.driver.skill;
-  if (bend > 0.0012) targetSpeed = Math.min(targetSpeed, 250 + (0.004 - bend) * 40000);
-  if (bend > 0.004) targetSpeed = Math.min(targetSpeed, 235);
-  targetSpeed = clamp(targetSpeed, 200, CAR.maxSpeed);
+  let targetSpeed = H.topSpeed * car.driver.skill;
+  if (bend > 0.0012) targetSpeed = Math.min(targetSpeed, (250 + (0.004 - bend) * 40000) * gripFactor);
+  if (bend > 0.004) targetSpeed = Math.min(targetSpeed, 235 * gripFactor);
+  targetSpeed = clamp(targetSpeed, 200, H.topSpeed);
+  // A hard corner 260-520 units out: ease off now so the car arrives slow enough to turn.
+  const bendFar = sharpestBendAhead(track, target.index, 520);
+  if (bendFar > 0.004) targetSpeed = Math.min(targetSpeed, 235 * gripFactor + 110);
+  // Standing on the brakes in a marked braking zone: slow to corner speed before the turn.
+  if (brakeZoneAt(track, target.index) === 2) targetSpeed = Math.min(targetSpeed, 235 * gripFactor + 40);
   if (hot) targetSpeed *= 1.06;
 
   // Rubber band: keep the pack within a few seconds of the player either way.

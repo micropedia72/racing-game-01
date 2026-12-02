@@ -73,7 +73,59 @@ export function buildTrack() {
     const b = (i + 1) % n;
     length += Math.hypot(xs[b] - xs[i], ys[b] - ys[i]);
   }
-  return { xs, ys, angle, curvature, count: n, length, halfWidth: TRACK_HALF_WIDTH };
+  // Braking zones: the stretch of road before each sharp corner where a driver must brake.
+  // A zone runs from ~220 units before the corner's sharpest sample up to the corner, so
+  // braking early is visible (chevrons on the road, brake lights) and braking late costs
+  // time — the car runs wide. Curvature is smoothed first (a single corner's samples
+  // wobble above and below the threshold) and nearby clusters are merged, so a corner
+  // makes one zone, not dozens. Computed once, from curvature alone.
+  const brake = new Array(n).fill(0);
+  const brakeZones = [];
+  const HARD_BEND = 0.004;
+  const MED_BEND = 0.0022;
+  const SMOOTH = 9;
+  const smooth = new Array(n);
+  for (let i = 0; i < n; i += 1) {
+    let sum = 0;
+    for (let k = -((SMOOTH - 1) / 2); k <= (SMOOTH - 1) / 2; k += 1) {
+      sum += Math.abs(curvature[(i + k + n) % n]);
+    }
+    smooth[i] = sum / SMOOTH;
+  }
+  // Raw clusters of smoothed curvature above the threshold, merged across short gaps.
+  const clusters = [];
+  let i = 0;
+  while (i < n) {
+    if (smooth[i] >= MED_BEND) {
+      const start = i;
+      let worst = smooth[i];
+      while (i < n && smooth[i] >= MED_BEND) {
+        if (smooth[i] > worst) worst = smooth[i];
+        i += 1;
+      }
+      const end = i;
+      if (clusters.length > 0 && start - clusters[clusters.length - 1].end < 40) {
+        const prev = clusters[clusters.length - 1];
+        prev.end = end;
+        prev.worst = Math.max(prev.worst, worst);
+      } else {
+        clusters.push({ start, end, worst });
+      }
+    } else {
+      i += 1;
+    }
+  }
+  for (const cluster of clusters) {
+    // No braking zone for the corner right at the start line: the grid sits there and
+    // the cars are launching, not braking.
+    if (cluster.start < 40) continue;
+    const hard = cluster.worst >= HARD_BEND;
+    const zoneLen = hard ? 28 : 16; // samples before the corner (~224 / ~128 units)
+    const from = (cluster.start - zoneLen + n) % n;
+    for (let k = 0; k < zoneLen; k += 1) brake[(from + k) % n] = hard ? 2 : 1;
+    brakeZones.push({ from, to: cluster.start, hard, worst: cluster.worst });
+  }
+  return { xs, ys, angle, curvature, count: n, length, halfWidth: TRACK_HALF_WIDTH, brake, brakeZones };
 }
 
 /** Wrap an index into the centreline's range. */
@@ -104,6 +156,11 @@ export function sharpestBendAhead(track, index, ahead) {
     if (bend > worst) worst = bend;
   }
   return worst;
+}
+
+/** 0 = not a braking zone, 1 = braking zone before a medium corner, 2 = before a hairpin. */
+export function brakeZoneAt(track, index) {
+  return track.brake[wrap(track, index)] || 0;
 }
 
 /**

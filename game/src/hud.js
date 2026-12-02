@@ -6,7 +6,7 @@ import { FIELD, PALETTE, TOTAL_LAPS } from './config.js';
 import { formatTime, lightsLit } from './world.js';
 import { ordinal, positionOf } from './cars.js';
 
-const MINIMAP = { x: 24, y: FIELD.height - 24 - 148, width: 232, height: 148 };
+const MINIMAP = { x: FIELD.width - 24 - 232, y: 24, width: 232, height: 148 };
 /** The track's bounding box in world units, for the minimap's fit. */
 const MAP_BOUNDS = { minX: 240, minY: 120, maxX: 2440, maxY: 1300 };
 

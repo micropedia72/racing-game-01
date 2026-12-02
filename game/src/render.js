@@ -102,6 +102,55 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.ellipse(2280, 950, 170, 80, -0.4, 0, Math.PI * 2);
     context.fill();
+    // Trees dotted around the infield and outside the circuit.
+    for (const tree of state.trees) {
+      context.fillStyle = PALETTE.trunk;
+      context.beginPath();
+      context.arc(tree.x, tree.y + tree.r * 0.5, 5, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = PALETTE.tree;
+      context.beginPath();
+      context.arc(tree.x, tree.y, tree.r, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = PALETTE.treeLight;
+      context.beginPath();
+      context.arc(tree.x - tree.r * 0.25, tree.y - tree.r * 0.25, tree.r * 0.55, 0, Math.PI * 2);
+      context.fill();
+    }
+    // Tyre stacks guarding the outside of the corners: three fat tyres, white hub dots.
+    for (const stack of state.tyreStacks) {
+      for (let t = 0; t < 3; t += 1) {
+        const tx = stack.x + (t - 1) * 30;
+        context.fillStyle = PALETTE.tyre;
+        context.beginPath();
+        context.arc(tx, stack.y, 15, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = PALETTE.tyreRing;
+        context.lineWidth = 3;
+        context.beginPath();
+        context.arc(tx, stack.y, 15, 0, Math.PI * 2);
+        context.stroke();
+        context.fillStyle = PALETTE.tyreRing;
+        context.beginPath();
+        context.arc(tx, stack.y, 4, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    // Grandstand along the start straight, crowd dots under a red roof.
+    const stand = state.grandstand;
+    context.fillStyle = PALETTE.standBase;
+    context.fillRect(stand.x, stand.y, stand.w, stand.h);
+    context.fillStyle = PALETTE.standRoof;
+    context.fillRect(stand.x - 10, stand.y - 16, stand.w + 20, 20);
+    for (let r = 0; r < 3; r += 1) {
+      for (let c = 0; c < 16; c += 1) {
+        const shades = ['#f2f2f2', '#ffd54d', '#7ab8ff', '#ff8a7a', '#a3e635'];
+        context.fillStyle = shades[(r * 7 + c * 3) % shades.length];
+        context.beginPath();
+        context.arc(stand.x + 22 + c * 33, stand.y + 22 + r * 26, 7, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
   }
 
   function strokeCentreline(track, width, color) {
@@ -154,6 +203,45 @@ export function createRenderer(canvas) {
     context.setLineDash([26, 34]);
     strokeCentreline(track, 3, PALETTE.centreLine);
     context.restore();
+    // Braking zones: red chevrons on the road before the corners, so the eye reads where
+    // to brake — and the BRAKE word painted on the asphalt before the hardest corner.
+    let hardestZone = null;
+    for (const zone of track.brakeZones) {
+      if (!hardestZone || zone.worst > hardestZone.worst) hardestZone = zone;
+    }
+    for (const zone of track.brakeZones) {
+      const step = zone.hard ? 4 : 6;
+      for (let k = zone.from; k !== zone.to; k = (k + 1) % track.count) {
+        if ((k - zone.from + track.count) % track.count % step !== 0) continue;
+        const i = (k + track.count) % track.count;
+        const nx = Math.cos(track.angle[i] + Math.PI / 2);
+        const ny = Math.sin(track.angle[i] + Math.PI / 2);
+        const fx = Math.cos(track.angle[i]);
+        const fy = Math.sin(track.angle[i]);
+        context.strokeStyle = zone.hard ? PALETTE.brakeZone : 'rgba(255, 90, 60, 0.55)';
+        context.lineWidth = 5;
+        context.lineCap = 'round';
+        context.beginPath();
+        context.moveTo(track.xs[i] - fx * 10 - nx * 16, track.ys[i] - fy * 10 - ny * 16);
+        context.lineTo(track.xs[i] + fx * 6, track.ys[i] + fy * 6);
+        context.lineTo(track.xs[i] - fx * 10 + nx * 16, track.ys[i] - fy * 10 + ny * 16);
+        context.stroke();
+      }
+      if (zone === hardestZone) {
+        const i = zone.to;
+        const fx = Math.cos(track.angle[i]);
+        const fy = Math.sin(track.angle[i]);
+        context.save();
+        context.translate(track.xs[i] - fx * 90, track.ys[i] - fy * 90);
+        context.rotate(track.angle[i]);
+        context.font = '800 30px system-ui, sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillStyle = 'rgba(255, 90, 60, 0.9)';
+        context.fillText('BRAKE', 0, 0);
+        context.restore();
+      }
+    }
     // Kerbs on the bends.
     context.lineCap = 'butt';
     for (const block of kerbBlocks(track)) {
@@ -165,6 +253,36 @@ export function createRenderer(canvas) {
       context.stroke();
     }
     drawStartLine(track);
+    // Start gantry: two posts beside the road, banner across it (drawn under the cars, so
+    // the field reads as racing underneath it).
+    {
+      const angle = track.angle[0];
+      const nx = Math.cos(angle + Math.PI / 2);
+      const ny = Math.sin(angle + Math.PI / 2);
+      const fx = Math.cos(angle);
+      const fy = Math.sin(angle);
+      const half = track.halfWidth + 26;
+      context.fillStyle = '#222222';
+      context.fillRect(track.xs[0] + nx * half - 6, track.ys[0] + ny * half - 6, 12, 12);
+      context.fillRect(track.xs[0] - nx * half - 6, track.ys[0] - ny * half - 6, 12, 12);
+      context.save();
+      context.translate(track.xs[0] + fx * 4, track.ys[0] + fy * 4);
+      context.rotate(angle);
+      context.fillStyle = PALETTE.panel;
+      context.fillRect(-16, -half, 32, half * 2);
+      context.strokeStyle = PALETTE.panelEdge;
+      context.lineWidth = 2;
+      context.strokeRect(-16, -half, 32, half * 2);
+      context.save();
+      context.rotate(Math.PI / 2);
+      context.font = '800 15px system-ui, sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillStyle = PALETTE.centreLine;
+      context.fillText('SUNSET RIDGE GP', 0, 1);
+      context.restore();
+      context.restore();
+    }
     // Skid marks, fading with age.
     for (const mark of state.skidMarks) {
       context.strokeStyle = `rgba(20, 20, 20, ${0.55 * mark.life})`;
@@ -186,6 +304,15 @@ export function createRenderer(canvas) {
   function drawCar(car) {
     const len = CAR.length;
     const wid = CAR.width;
+    // Soft shadow under the car, offset down-right so the car lifts off the road.
+    context.save();
+    context.translate(car.x + 5, car.y + 7);
+    context.rotate(car.angle);
+    context.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    context.beginPath();
+    context.ellipse(0, 0, len * 0.58, wid * 0.66, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
     context.save();
     context.translate(car.x, car.y);
     context.rotate(car.angle);
@@ -198,7 +325,13 @@ export function createRenderer(canvas) {
     // Body: nose, cockpit, spoiler, stripe — the silhouette that tells cars apart.
     context.fillStyle = car.driver.color;
     context.beginPath();
-    context.roundRect(-len / 2, -wid / 2, len, wid, 6);
+    if (car.driver.style === 'round') {
+      // MIRA: rounded nose, no sharp corners at the front.
+      context.roundRect(-len / 2, -wid / 2, len - 6, wid, 8);
+      context.ellipse(len / 2 - 4, 0, 9, wid / 2, 0, -Math.PI / 2, Math.PI / 2);
+    } else {
+      context.roundRect(-len / 2, -wid / 2, len, wid, 6);
+    }
     context.fill();
     context.fillStyle = car.driver.dark;
     context.beginPath();
@@ -212,16 +345,44 @@ export function createRenderer(canvas) {
     context.beginPath();
     context.roundRect(-4, -wid / 2 + 5, 14, wid - 10, 4);
     context.fill();
-    context.fillStyle = car.driver.dark;
-    context.fillRect(-len / 2 - 3, -wid / 2 - 1, 5, wid + 2);
+    if (car.driver.style === 'wing') {
+      // DANTE: a big rear wing with endplates — the straight-line car wears its downforce.
+      context.fillStyle = car.driver.dark;
+      context.fillRect(-len / 2 - 6, -wid / 2 - 4, 6, wid + 8);
+      context.fillRect(-len / 2 - 6, -wid / 2 - 4, 6, 3);
+      context.fillRect(-len / 2 - 6, wid / 2 + 1, 6, 3);
+    } else {
+      context.fillStyle = car.driver.dark;
+      context.fillRect(-len / 2 - 3, -wid / 2 - 1, 5, wid + 2);
+    }
+    // Livery stripe: one centre stripe, two for LUNA, and the wing car gets two as well.
     context.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    context.fillRect(-len / 2 + 4, -2, len - 14, 4);
+    if (car.driver.style === 'twin' || car.driver.style === 'wing') {
+      context.fillRect(-len / 2 + 4, -7, len - 14, 3);
+      context.fillRect(-len / 2 + 4, 4, len - 14, 3);
+    } else {
+      context.fillRect(-len / 2 + 4, -2, len - 14, 4);
+    }
     // Headlights.
     context.fillStyle = '#ffe9a8';
     context.beginPath();
     context.arc(len / 2 + 3, -6, 2.4, 0, Math.PI * 2);
     context.arc(len / 2 + 3, 6, 2.4, 0, Math.PI * 2);
     context.fill();
+    // Brake lights: bright red at the rear while the car is braking — the visible proof
+    // that the braking zones are being used.
+    if (car.braking) {
+      context.fillStyle = 'rgba(255, 45, 32, 0.35)';
+      context.beginPath();
+      context.arc(-len / 2 - 2, -6, 7, 0, Math.PI * 2);
+      context.arc(-len / 2 - 2, 6, 7, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = PALETTE.brakeLight;
+      context.beginPath();
+      context.arc(-len / 2 - 2, -6, 3.6, 0, Math.PI * 2);
+      context.arc(-len / 2 - 2, 6, 3.6, 0, Math.PI * 2);
+      context.fill();
+    }
     // Number on the roof, readable from above.
     context.fillStyle = '#ffffff';
     context.beginPath();
@@ -245,17 +406,17 @@ export function createRenderer(canvas) {
 
   function drawSpeedLines(state) {
     const speed = state.playerSpeed;
-    if (speed < 300) return;
-    const strength = Math.min((speed - 300) / 130, 1);
+    if (speed < 260) return;
+    const strength = Math.min((speed - 260) / 170, 1);
     context.save();
-    context.strokeStyle = `rgba(255, 255, 255, ${0.35 * strength})`;
+    context.strokeStyle = `rgba(255, 255, 255, ${0.45 * strength})`;
     context.lineWidth = 3;
-    for (let i = 0; i < 14; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       const seed = i * 137.5 + state.raceTime * 1400;
       const side = i % 2 === 0 ? 0 : 1;
-      const x = side === 0 ? (seed % 90) : FIELD.width - (seed % 90);
+      const x = side === 0 ? (seed % 110) : FIELD.width - (seed % 110);
       const y = (seed * 1.7) % FIELD.height;
-      const len = 30 + (i % 4) * 14;
+      const len = 40 + (i % 4) * 18;
       context.beginPath();
       context.moveTo(x, y);
       context.lineTo(x + (side === 0 ? -len : len), y + len * 0.25);
@@ -286,6 +447,8 @@ export function createRenderer(canvas) {
     const lines = [
       '3 laps around Sunset Ridge. Brake early, drift the hairpin,',
       'and beat Mira, Dante and Luna to the chequered line.',
+      'MIRA grips the corners · DANTE is fastest on the straight',
+      'LUNA launches hardest · YOU are quick everywhere.',
       'Steer with ← → or A D.  Accelerate with ↑ or W.',
       'Brake with ↓ or S.  Pause with P.',
       best > 0 ? bestLabel(best) : '',
@@ -314,7 +477,9 @@ export function createRenderer(canvas) {
       context.fillStyle = row.color;
       context.fillRect(x + 40, ry - 16, 18, 18);
       text(`${i + 1}.  #${row.number} ${row.name}`, x + 72, ry, 20, i === 0 ? PALETTE.text : PALETTE.muted, 'left', i === 0 ? '800' : '600');
-      text(row.time, x + width - 40, ry, 20, PALETTE.text, 'right', '700');
+      // Winner shows the total; everyone else shows the gap behind — a photo finish
+      // reads as +0.000, never as two identical totals.
+      text(row.gap == null ? row.time : `+${row.gap.toFixed(3)}`, x + width - 40, ry, 20, PALETTE.text, 'right', '700');
     }
     const lapLine = results.lapTimes.map((t, i) => `L${i + 1} ${t}`).join('    ');
     text(lapLine, FIELD.width / 2, y + height - 58, 18, PALETTE.muted, 'center', '600');
@@ -326,7 +491,7 @@ export function createRenderer(canvas) {
     if (state.cameraOverride) return state.cameraOverride;
     const player = state.player;
     const speed = state.playerSpeed;
-    const scale = 0.64 - Math.min(speed / 430, 1) * 0.09;
+    const scale = (0.64 - Math.min(speed / 430, 1) * 0.11) * (state.zoomBoost || 1);
     const lookAhead = 90;
     let cx = player.x + Math.cos(player.angle) * lookAhead;
     let cy = player.y + Math.sin(player.angle) * lookAhead;
